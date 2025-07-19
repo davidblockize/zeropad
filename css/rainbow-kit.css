@@ -179,6 +179,49 @@
     color: #2563eb;
 }
 
+/* Enhanced Connect Button Styles */
+.connect-wallet-btn.connected {
+    background: linear-gradient(135deg, #4ade80 0%, #22c55e 100%);
+    box-shadow: 0 4px 12px rgba(74, 222, 128, 0.3);
+    position: relative;
+    overflow: hidden;
+}
+
+.connect-wallet-btn.connected::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+    transition: left 0.5s;
+}
+
+.connect-wallet-btn.connected:hover::before {
+    left: 100%;
+}
+
+.connect-wallet-btn.connected:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(74, 222, 128, 0.4);
+}
+
+.connect-wallet-btn.connected:active {
+    transform: translateY(0);
+}
+
+/* Disconnect indicator */
+.connect-wallet-btn.connected span {
+    position: relative;
+}
+
+.connect-wallet-btn.connected:hover span::after {
+    content: ' (Disconnect)';
+    font-size: 0.8em;
+    opacity: 0.8;
+}
+
 /* Loading States */
 .rainbow-loading {
     display: inline-block;

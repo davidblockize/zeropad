@@ -251,6 +251,8 @@ class RainbowKitVanilla {
                     <span>${shortAddress}</span>
                 `;
                 btn.classList.add('connected');
+                btn.disabled = false;
+                btn.title = 'Click to disconnect wallet';
             } else if (this.state.isConnecting) {
                 btn.innerHTML = `
                     <svg width="22" height="18" viewBox="0 0 22 18" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -259,6 +261,7 @@ class RainbowKitVanilla {
                     <span>Connecting...</span>
                 `;
                 btn.disabled = true;
+                btn.title = 'Connecting to wallet...';
             } else {
                 btn.innerHTML = `
                     <svg width="22" height="18" viewBox="0 0 22 18" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -268,6 +271,7 @@ class RainbowKitVanilla {
                 `;
                 btn.classList.remove('connected');
                 btn.disabled = false;
+                btn.title = 'Click to connect wallet';
             }
         });
 
