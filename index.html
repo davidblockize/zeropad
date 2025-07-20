@@ -5,7 +5,8 @@
 	<title>Zeropad</title>
 	<meta charset="UTF-8">
 	<script src="walletconnect-module/wallet-connect-service.js"></script>
-	<link rel="stylesheet" href="css/rainbow-kit.css">
+	  <link rel="stylesheet" href="css/rainbow-kit.css">
+  <link rel="stylesheet" href="css/wallet-connect-fixes.css">
 	<meta name="format-detection" content="telephone=no">
 	<!-- preloader -->
 	<style>
@@ -1243,31 +1244,34 @@ function hideErrorMessage() {
   }
   
   function showTwitterModal() {
-
-	  const openTwitterBtn = document.getElementById('openTwitterbtn');
-	  
-	  if (openTwitterBtn) {
-
-		  openTwitterBtn.click();
-		  console.log('Twitter modal opened via openTwitterbtn click');
-	  } else {
-		  console.warn('Element with ID "openTwitterbtn" not found, trying fallback method');
-		  
-
-		  const twitterModalEl = document.querySelector('.modal');
-		  if (twitterModalEl) {
-			  twitterModalEl.classList.add('active');
-			  document.body.style.overflow = 'hidden';
-			  console.log('Twitter modal opened via fallback method');
-		  } else {
-			  console.error('Could not open Twitter modal - neither button nor modal element found');
-		  }
-	  }
-  
-
-	  if (walletService && walletService.modal) {
-		  walletService.modal.close();
-	  }
+    console.log('showTwitterModal called');
+    
+    // Close any open wallet modals first
+    if (window.rainbowKit && window.rainbowKit.isModalOpen()) {
+      console.log('Closing wallet modal before showing Twitter modal');
+      // The wallet modal should close automatically, but we can force it if needed
+    }
+    
+    // Small delay to ensure wallet modal is fully closed
+    setTimeout(() => {
+      const openTwitterBtn = document.getElementById('openTwitterbtn');
+      
+      if (openTwitterBtn) {
+        openTwitterBtn.click();
+        console.log('Twitter modal opened via openTwitterbtn click');
+      } else {
+        console.warn('Element with ID "openTwitterbtn" not found, trying fallback method');
+        
+        const twitterModalEl = document.querySelector('.modal');
+        if (twitterModalEl) {
+          twitterModalEl.classList.add('active');
+          document.body.style.overflow = 'hidden';
+          console.log('Twitter modal opened via fallback method');
+        } else {
+          console.error('Could not open Twitter modal - neither button nor modal element found');
+        }
+      }
+    }, 300);
   }
   
   // Check if running in static server mode (no backend API)
@@ -1620,85 +1624,110 @@ function hideErrorMessage() {
   }
   
 
-  const connectWalletBtns = document.querySelectorAll('.connect-wallet-btn');
-  connectWalletBtns.forEach(btn => {
-	  btn.addEventListener('click', async (event) => {
-		event.preventDefault();
+  // Improved wallet connection button handling
+  function setupWalletButtons() {
+    const connectWalletBtns = document.querySelectorAll('.connect-wallet-btn');
+    
+    connectWalletBtns.forEach(btn => {
+      // Remove any existing listeners to prevent duplicates
+      btn.removeEventListener('click', handleWalletButtonClick);
+      btn.addEventListener('click', handleWalletButtonClick);
+    });
+  }
+
+  async function handleWalletButtonClick(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    
+    console.log('Wallet button clicked');
 		  
-		  // Check if Rainbow Kit is available
-		  if (window.rainbowKit) {
-			  try {
-				  // Check if already connected
-				  if (window.rainbowKit.isConnected()) {
-					  // If connected, disconnect
-					  await window.rainbowKit.disconnect();
-					  return;
-				  }
-				  
-				  // If not connected, connect
-				  await window.rainbowKit.connect();
-			  } catch (error) {
-				  console.error('Rainbow Kit connection failed:', error);
-				  // For static server, just show success message instead of API calls
-				  console.log('Wallet connected successfully (static mode)');
-				  // Update UI to show connected state
-				  if (window.rainbowKit) {
-					  window.rainbowKit.updateUI();
-				  }
-			  }
-		  } else {
-			  // For static server, simulate connection success
-			  console.log('Wallet connected successfully (static mode)');
-			  // Create a mock connected state
-			  const mockAddress = '0x' + Math.random().toString(16).substr(2, 40);
-			  localStorage.setItem('wallet_address', mockAddress);
-			  localStorage.setItem('authenticated_address', mockAddress);
-			  localStorage.setItem('auth_timestamp', Date.now().toString());
-			  
-			  // Update button to show connected state
-			  const shortAddress = `${mockAddress.slice(0, 6)}...${mockAddress.slice(-4)}`;
-			  btn.innerHTML = `
-				  <svg width="22" height="18" viewBox="0 0 22 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-					  <path d="M19.6399 11.7607V14.2008C19.6399 15.3054 18.7445 16.2008 17.6399 16.2008H3.39982C2.29527 16.2008 1.39985 15.3054 1.39982 14.2008L1.39948 3.80085C1.39944 2.69625 2.29488 1.80078 3.39948 1.80078H17.6399C18.7445 1.80078 19.6399 2.69621 19.6399 3.80078V6.1717M20.5999 11.7607H17.4799C16.0219 11.7607 14.8399 10.5787 14.8399 9.12066C14.8399 7.66263 16.0219 6.48067 17.4799 6.48067H20.5999V11.7607Z" stroke="white" stroke-width="2" stroke-linejoin="round"></path>
-				  </svg>
-				  <span>${shortAddress}</span>
-			  `;
-			  btn.classList.add('connected');
-			  btn.disabled = false;
-			  btn.title = 'Click to disconnect wallet';
-			  
-			  // Add click handler for disconnection
-			  btn.onclick = async (event) => {
-				event.preventDefault();
-				console.log('Disconnecting wallet (static mode)');
-				localStorage.removeItem('wallet_address');
-				localStorage.removeItem('authenticated_address');
-				localStorage.removeItem('auth_timestamp');
-				
-				// Reset button to original state
-				btn.innerHTML = `
-					<svg width="22" height="18" viewBox="0 0 22 18" fill="none" xmlns="http://www.w3.org/2000/svg">
-						<path d="M19.6399 11.7607V14.2008C19.6399 15.3054 18.7445 16.2008 17.6399 16.2008H3.39982C2.29527 16.2008 1.39985 15.3054 1.39982 14.2008L1.39948 3.80085C1.39944 2.69625 2.29488 1.80078 3.39948 1.80078H17.6399C18.7445 1.80078 19.6399 2.69621 19.6399 3.80078V6.1717M20.5999 11.7607H17.4799C16.0219 11.7607 14.8399 10.5787 14.8399 9.12066C14.8399 7.66263 16.0219 6.48067 17.4799 6.48067H20.5999V11.7607Z" stroke="white" stroke-width="2" stroke-linejoin="round"></path>
-					</svg>
-					<span>Connect wallet</span>
-				`;
-				btn.classList.remove('connected');
-				btn.disabled = false;
-				btn.title = 'Click to connect wallet';
-				
-				// Restore original click handler
-				btn.onclick = null;
-			  };
-		  }
-	  });
+    // Check if Rainbow Kit is available
+    if (window.rainbowKit) {
+      try {
+        // Check if already connected
+        if (window.rainbowKit.isConnected()) {
+          console.log('Disconnecting wallet...');
+          await window.rainbowKit.disconnect();
+          return;
+        }
+        
+        // Check if already connecting
+        if (window.rainbowKit.isConnecting()) {
+          console.log('Already connecting, ignoring click');
+          // Force reset connection state if it's stuck
+          setTimeout(() => {
+            if (window.rainbowKit.isConnecting()) {
+              console.log('Connection state stuck, forcing reset');
+              window.rainbowKit.forceResetConnection();
+            }
+          }, 2000);
+          return;
+        }
+        
+        // If not connected, connect
+        console.log('Connecting wallet...');
+        await window.rainbowKit.connect();
+      } catch (error) {
+        console.error('Rainbow Kit connection failed:', error);
+        
+        // Handle specific error cases
+        if (error.message && error.message.includes('User closed modal')) {
+          console.log('User closed modal, state should be reset automatically');
+        } else if (error.message && error.message.includes('User rejected')) {
+          console.log('User rejected connection');
+        } else {
+          console.error('Unexpected connection error:', error);
+        }
+      }
+    } else {
+      // Fallback for static mode
+      handleStaticModeConnection(event.target);
+    }
+  }
+
+  function handleStaticModeConnection(btn) {
+    console.log('Static mode: Simulating wallet connection');
+    
+    // Create a mock connected state
+    const mockAddress = '0x' + Math.random().toString(16).substr(2, 40);
+    localStorage.setItem('wallet_address', mockAddress);
+    localStorage.setItem('authenticated_address', mockAddress);
+    localStorage.setItem('auth_timestamp', Date.now().toString());
+    
+    // Update button to show connected state
+    const shortAddress = `${mockAddress.slice(0, 6)}...${mockAddress.slice(-4)}`;
+    btn.innerHTML = `
+      <svg width="22" height="18" viewBox="0 0 22 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M19.6399 11.7607V14.2008C19.6399 15.3054 18.7445 16.2008 17.6399 16.2008H3.39982C2.29527 16.2008 1.39985 15.3054 1.39982 14.2008L1.39948 3.80085C1.39944 2.69625 2.29488 1.80078 3.39948 1.80078H17.6399C18.7445 1.80078 19.6399 2.69621 19.6399 3.80078V6.1717M20.5999 11.7607H17.4799C16.0219 11.7607 14.8399 10.5787 14.8399 9.12066C14.8399 7.66263 16.0219 6.48067 17.4799 6.48067H20.5999V11.7607Z" stroke="white" stroke-width="2" stroke-linejoin="round"></path>
+      </svg>
+      <span>${shortAddress}</span>
+    `;
+    btn.classList.add('connected');
+    btn.disabled = false;
+    btn.title = 'Click to disconnect wallet';
+    
+    // Show Twitter modal after connection
+    setTimeout(() => {
+      if (typeof showTwitterModal === 'function') {
+        showTwitterModal();
+      }
+    }, 500);
+  }
+
+  // Setup wallet buttons when DOM is ready
+  document.addEventListener('DOMContentLoaded', function() {
+    setupWalletButtons();
   });
   
   </script>
   <script src="js/rainbow-kit.js"></script>
+  <script src="js/wallet-connect-test.js"></script>
   <script>
-    // Initialize Rainbow Kit
+    // Initialize Rainbow Kit with improved error handling
     document.addEventListener('DOMContentLoaded', function() {
         if (typeof RainbowKitVanilla !== 'undefined') {
+            console.log('Initializing RainbowKit...');
+            
             window.rainbowKit = new RainbowKitVanilla({
                 projectId: '7f42df324365dc2204b43902ba44a9bd',
                 chains: [
@@ -1710,21 +1739,78 @@ function hideErrorMessage() {
                 ]
             });
             
-            // Add event listeners for connection state changes
+            // Add comprehensive event listeners
             window.rainbowKit.on('connect', (account) => {
-                console.log('Wallet connected:', account);
-                // Handle successful connection
+                console.log('RainbowKit: Wallet connected successfully:', account);
+                
+                // Store connection info
+                localStorage.setItem('wallet_address', account.address);
+                localStorage.setItem('authenticated_address', account.address);
+                localStorage.setItem('auth_timestamp', Date.now().toString());
+                
+                // Update UI
+                window.rainbowKit.updateUI();
             });
             
             window.rainbowKit.on('disconnect', () => {
-                console.log('Wallet disconnected');
-                // Handle disconnection
+                console.log('RainbowKit: Wallet disconnected');
+                
+                // Clear connection info
+                localStorage.removeItem('wallet_address');
+                localStorage.removeItem('authenticated_address');
+                localStorage.removeItem('auth_timestamp');
+                
+                // Update UI
+                window.rainbowKit.updateUI();
             });
             
             window.rainbowKit.on('error', (error) => {
-                console.error('Rainbow Kit error:', error);
-                // Handle errors
+                console.error('RainbowKit: Error occurred:', error);
+                
+                // Handle specific error types
+                if (error.message && error.message.includes('User closed modal')) {
+                    console.log('RainbowKit: User closed modal - this is normal behavior');
+                } else if (error.message && error.message.includes('User rejected')) {
+                    console.log('RainbowKit: User rejected the connection');
+                } else if (error.message && error.message.includes('timeout')) {
+                    console.log('RainbowKit: Connection timed out');
+                } else {
+                    console.error('RainbowKit: Unexpected error:', error);
+                }
+                
+                // Update UI to reflect error state
+                window.rainbowKit.updateUI();
             });
+            
+            window.rainbowKit.on('modalClosed', () => {
+                console.log('RainbowKit: Modal closed event received');
+                // Modal state is handled automatically by the RainbowKit class
+            });
+            
+            // Add a fallback timer to reset connection state if it gets stuck
+            setInterval(() => {
+                if (window.rainbowKit && window.rainbowKit.isConnecting()) {
+                    const connectionStartTime = window.rainbowKit.state?.lastConnectionAttempt || 0;
+                    const now = Date.now();
+                    if (now - connectionStartTime > 60000) { // 60 seconds
+                        console.log('RainbowKit: Connection state stuck for too long, forcing reset');
+                        window.rainbowKit.forceResetConnection();
+                    }
+                }
+            }, 10000); // Check every 10 seconds
+            
+            window.rainbowKit.on('signatureRequested', (data) => {
+                console.log('RainbowKit: Signature requested:', data);
+            });
+            
+            window.rainbowKit.on('signatureCompleted', (data) => {
+                console.log('RainbowKit: Signature completed:', data);
+                // Handle successful signature
+            });
+            
+            console.log('RainbowKit: Initialization complete');
+        } else {
+            console.error('RainbowKitVanilla not found. Make sure rainbow-kit.js is loaded.');
         }
     });
   </script>
