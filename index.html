@@ -807,7 +807,6 @@
   if (referralCode) {
 	  const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toUTCString();
 	  document.cookie = `refferal=${referralCode}; expires=${expires}; path=/`;
-	  console.log('Referral saved:', referralCode);
   }
   
   
@@ -825,33 +824,55 @@
 		  const subscribedBtn = document.getElementById('subscribedBtn');
 		  const twitterInput = document.getElementById('twitterInput');
   
+		  function closeModalAndRefresh() {
+			  if (window.rainbowKit) {
+				  window.rainbowKit.disconnect();
+			  }
+			  
+			  if (typeof walletService !== 'undefined' && walletService) {
+				  try {
+					  walletService.disconnect();
+				  } catch (e) {
+					  //console.log('Old wallet service disconnect error:', e);
+				  }
+			  }
+			  
+			  if (typeof closeModalFunction === 'function') {
+				  closeModalFunction();
+			  } else {
+				  modal.classList.remove('active');
+				  document.body.style.overflow = '';
+			  }
+			  
+			  setTimeout(() => {
+				  window.location.reload();
+			  }, 100);
+		  }
 		  
-  
-		 
-  
-		
-  
-
 		  modal.addEventListener('click', function(e) {
 			  if (e.target === modal) {
-				  closeModalFunction();
+				  closeModalAndRefresh();
 			  }
 		  });
   
 
 		  document.addEventListener('keydown', function(e) {
 			  if (e.key === 'Escape' && modal.classList.contains('active')) {
-				  closeModalFunction();
+				  closeModalAndRefresh();
+			  }
+		  });
+		  
+		  document.addEventListener('click', function(e) {
+			  if (e.target.closest('[data-close]') && modal.classList.contains('active')) {
+				  e.preventDefault();
+				  e.stopPropagation();
+				  closeModalAndRefresh();
 			  }
 		  });
   
 
 		  subscribeBtn.addEventListener('click', function() {
 			  window.open('https://twitter.com/intent/follow?screen_name=ZeroPad_fun', '_blank');
-			  
-  
-			 
-			  
 
 			  subscribeBtn.style.display = 'none';
 			  subscribedBtn.style.display = 'block';
@@ -881,7 +902,6 @@
 
 		  const data = await response.json();
 		  
-		  console.log('Twitter subscription check:', data);
 		  return data;
   
 	  } catch (error) {
@@ -936,8 +956,6 @@
 
 		const twitterId = extractTwitterUsername(twitterInput);
 		
-		console.log(`Extracted Twitter username: ${twitterId} from input: ${twitterInput}`);
-
 		const headers = {
 			'Content-Type': 'application/json'
 		};
@@ -966,7 +984,7 @@
 			showErrorMessage(data.message);
 			
 			if (data.error === "Пользователь не подписан на Twitter") {
-				console.log('User is not subscribed to Twitter');
+				//console.log('User is not subscribed to Twitter');
 				return false;
 			}
 			
@@ -974,8 +992,6 @@
 		}
 		
 		hideErrorMessage();
-		
-		console.log('Twitter verification successful:', data);
 		return data['success'];
 
 	} catch (error) {
@@ -1036,8 +1052,6 @@ function hideErrorMessage() {
 	}
 }
 
-  
-  
 
   subscribedBtn.addEventListener('click', async function() {
 	const twitterLink = twitterInput.value.trim();
@@ -1046,7 +1060,6 @@ function hideErrorMessage() {
 		alert('Please enter your Twitter profile link');
 		return;
 	}
-	  console.log('subscribedBtn clicked!');
 	  
 	  subscribedBtn.disabled = true;
 	  subscribedBtn.innerHTML = '<div style="display: flex; align-items: center; gap: 8px;"><div style="width: 16px; height: 16px; border: 2px solid #e3f2fd; border-top: 2px solid #2196f3; border-radius: 50%; animation: spin 1s linear infinite;"></div>Authenticating...</div><style>@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }</style>';
@@ -1059,18 +1072,33 @@ function hideErrorMessage() {
 		  
 		  
 		  if (resp){
+			  localStorage.setItem('authenticated_address', walletAddress);
+			  localStorage.setItem('auth_timestamp', Date.now().toString());
+			  
 			  location.href = 'home.html';
 		  }
 		  
-		  console.log('Auth successful:', resp);
 		  
-		 
-		 
-		  
-	  } catch (error) {
+	  	  } catch (error) {
 		  console.error('Auth failed:', error);
 		  subscribedBtn.textContent = 'Try Again';
 		  alert('Authentication failed: ' + error.message);
+		  
+		  if (window.rainbowKit) {
+			  window.rainbowKit.disconnect();
+		  }
+		  
+		  if (typeof walletService !== 'undefined' && walletService) {
+			  try {
+				  await walletService.disconnect();
+			  } catch (e) {
+				  //console.log('Old wallet service disconnect error:', e);
+			  }
+		  }
+		  
+		  setTimeout(() => {
+			  window.location.reload();
+		  }, 100);
 	  } finally {
 		  setTimeout(() => {
 			  subscribedBtn.disabled = false;
@@ -1101,12 +1129,6 @@ function hideErrorMessage() {
 			  });
 		  });
 	  </script>
-  
-  
-  
-
-  
-  
   <script>
 	  
   
@@ -1119,6 +1141,17 @@ function hideErrorMessage() {
   let modalCheckInterval = null;
   let connectionStartTime = null;
   let isAuthenticating = false;
+  
+  function cleanupOldWalletService() {
+    if (walletService) {
+      try {
+        walletService.disconnect();
+        walletService = null;
+      } catch (e) {
+        //console.log('Error cleaning up old wallet service:', e);
+      }
+    }
+  }
   
   function initWallet() {
 	  if (walletService) return walletService;
@@ -1134,7 +1167,6 @@ function hideErrorMessage() {
 	  });
 	  
 	  walletService.on('connected', async (data) => {
-		  console.log('Wallet connected:', data.address);
 		  stopModalWatcher();
 		  
 		  if (data.address) {
@@ -1143,14 +1175,12 @@ function hideErrorMessage() {
 	  });
   
 	  walletService.on('disconnected', () => {
-		  console.log('Wallet disconnected');
 		  stopModalWatcher();
 		  clearAuthData();
 		  localStorage.removeItem('wallet_address');
 	  });
   
 	  walletService.on('accountChanged', async (account) => {
-		  console.log('Account changed:', account.address);
 		  
 		  if (account.address) {
 			  await handleConnection(account.address);
@@ -1160,7 +1190,6 @@ function hideErrorMessage() {
 	  });
   
 	  walletService.on('modalClosed', () => {
-		  console.log('Modal closed by user');
 		  stopModalWatcher();
 	  });
 	  
@@ -1198,18 +1227,14 @@ function hideErrorMessage() {
 		  const timePassed = Date.now() - connectionStartTime;
 		  
 		  if (!modalExists && timePassed > 3000) {
-			  console.log('Modal disappeared, resetting connection state');
 			  stopModalWatcher();
 		  }
 		  
 		  const timeoutDuration = isMobileDevice() ? 90000 : 60000;
 		  if (timePassed > timeoutDuration) {
-			  console.log('Connection timeout');
 			  stopModalWatcher();
 		  }
 	  }, 1000);
-	  
-	  console.log('Modal watcher started');
   }
   
   function stopModalWatcher() {
@@ -1219,7 +1244,6 @@ function hideErrorMessage() {
 	  if (modalCheckInterval) {
 		  clearInterval(modalCheckInterval);
 		  modalCheckInterval = null;
-		  console.log('Modal watcher stopped');
 	  }
   }
   
@@ -1244,21 +1268,12 @@ function hideErrorMessage() {
   }
   
   function showTwitterModal() {
-    console.log('showTwitterModal called');
     
-    // Close any open wallet modals first
-    if (window.rainbowKit && window.rainbowKit.isModalOpen()) {
-      console.log('Closing wallet modal before showing Twitter modal');
-      // The wallet modal should close automatically, but we can force it if needed
-    }
-    
-    // Small delay to ensure wallet modal is fully closed
     setTimeout(() => {
       const openTwitterBtn = document.getElementById('openTwitterbtn');
       
       if (openTwitterBtn) {
         openTwitterBtn.click();
-        console.log('Twitter modal opened via openTwitterbtn click');
       } else {
         console.warn('Element with ID "openTwitterbtn" not found, trying fallback method');
         
@@ -1266,7 +1281,6 @@ function hideErrorMessage() {
         if (twitterModalEl) {
           twitterModalEl.classList.add('active');
           document.body.style.overflow = 'hidden';
-          console.log('Twitter modal opened via fallback method');
         } else {
           console.error('Could not open Twitter modal - neither button nor modal element found');
         }
@@ -1274,7 +1288,6 @@ function hideErrorMessage() {
     }, 300);
   }
   
-  // Check if running in static server mode (no backend API)
   function isStaticMode() {
     return window.location.protocol === 'file:' || 
            window.location.hostname === 'localhost' || 
@@ -1282,9 +1295,7 @@ function hideErrorMessage() {
   }
 
   async function requestNonce(address) {
-    // If in static mode, return a mock nonce
     if (isStaticMode()) {
-      console.log('Static mode: Using mock nonce');
       return 'mock-nonce-' + Math.random().toString(36).substr(2, 9);
     }
 	  const response = await fetch('/api/auth/request-nonce', {
@@ -1300,9 +1311,7 @@ function hideErrorMessage() {
   }
   
   async function authenticateUser(address) {
-    // If in static mode, return mock authentication
     if (isStaticMode()) {
-      console.log('Static mode: Mock authentication successful');
       return {
         success: true,
         sessionId: 'mock-session-' + Math.random().toString(36).substr(2, 9),
@@ -1310,7 +1319,6 @@ function hideErrorMessage() {
       };
     }
 	  if (isAuthenticating) {
-		  console.log('Authentication already in progress, skipping');
 		  return;
 	  }
 	  
@@ -1322,9 +1330,7 @@ function hideErrorMessage() {
 		  
 		  saveAuthData(address);
 		  localStorage.setItem('wallet_address', address);
-		  
-		  
-		  
+
 		  return result;
 	  } catch (error) {
 		  console.error('Authentication failed:', error);
@@ -1341,8 +1347,6 @@ function hideErrorMessage() {
 	  const isValid = isAuthValid();
   
 	  if (savedAddress === address && isValid) {
-
-		  console.log('Already authenticated');
 		  return;
 	  }
   
@@ -1390,10 +1394,7 @@ function hideErrorMessage() {
   }
   
   async function connectWallet() {
-	  console.log('Connect wallet clicked');
-	  
 	  if (isConnecting) {
-		  console.log('Already connecting, ignoring click');
 		  return;
 	  }
 	  
@@ -1421,19 +1422,11 @@ function hideErrorMessage() {
 			  }
 		  }
   
-		  console.log('Opening wallet modal...');
 		  await wallet.connect();
 		  
 	  } catch (error) {
 		  console.error('Connection failed:', error);
 		  stopModalWatcher();
-		  
-		  if (error.message && error.message.includes('User closed modal')) {
-			  console.log('User closed modal, ready for next attempt in 1 second');
-			  setTimeout(() => {
-				  console.log('Ready for next connection attempt');
-			  }, 1000);
-		  }
 	  }
   }
   
@@ -1451,7 +1444,6 @@ function hideErrorMessage() {
   
   document.addEventListener('keydown', (e) => {
 	  if (e.key === 'Escape' && isConnecting) {
-		  console.log('Escape pressed during connection');
 		  setTimeout(() => {
 			  const modalSelectors = [
 				  'w3m-modal',
@@ -1469,7 +1461,6 @@ function hideErrorMessage() {
 			  }
 			  
 			  if (!modalExists) {
-				  console.log('Modal closed after Escape, stopping watcher');
 				  stopModalWatcher();
 			  }
 		  }, 200);
@@ -1497,7 +1488,6 @@ function hideErrorMessage() {
 				  }
 				  
 				  if (!modalExists && isConnecting) {
-					  console.log('Modal closed by outside click, stopping watcher');
 					  stopModalWatcher();
 				  }
 			  }, 300);
@@ -1508,11 +1498,9 @@ function hideErrorMessage() {
   
   
   window.addEventListener('load', async () => {
-    // Check for existing wallet connection in static mode
     if (isStaticMode()) {
       const savedAddress = localStorage.getItem('authenticated_address');
       if (savedAddress) {
-        console.log('Static mode: Found existing wallet connection');
         const connectButtons = document.querySelectorAll('.connect-wallet-btn');
         connectButtons.forEach(btn => {
           const shortAddress = `${savedAddress.slice(0, 6)}...${savedAddress.slice(-4)}`;
@@ -1526,15 +1514,12 @@ function hideErrorMessage() {
           btn.disabled = false;
           btn.title = 'Click to disconnect wallet';
           
-          // Add click handler for disconnection
           btn.onclick = async (event) => {
             event.preventDefault();
-            console.log('Disconnecting wallet (static mode)');
             localStorage.removeItem('wallet_address');
             localStorage.removeItem('authenticated_address');
             localStorage.removeItem('auth_timestamp');
             
-            // Reset button to original state
             btn.innerHTML = `
               <svg width="22" height="18" viewBox="0 0 22 18" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M19.6399 11.7607V14.2008C19.6399 15.3054 18.7445 16.2008 17.6399 16.2008H3.39982C2.29527 16.2008 1.39985 15.3054 1.39982 14.2008L1.39948 3.80085C1.39944 2.69625 2.29488 1.80078 3.39948 1.80078H17.6399C18.7445 1.80078 19.6399 2.69621 19.6399 3.80078V6.1717M20.5999 11.7607H17.4799C16.0219 11.7607 14.8399 10.5787 14.8399 9.12066C14.8399 7.66263 16.0219 6.48067 17.4799 6.48067H20.5999V11.7607Z" stroke="white" stroke-width="2" stroke-linejoin="round"></path>
@@ -1545,13 +1530,11 @@ function hideErrorMessage() {
             btn.disabled = false;
             btn.title = 'Click to connect wallet';
             
-            // Restore original click handler
             btn.onclick = null;
           };
         });
       }
     }
-	  console.log('Page loaded');
 	  
 	  try {
 		  const wallet = initWallet();
@@ -1566,7 +1549,7 @@ function hideErrorMessage() {
 				  const isValid = isAuthValid();
 				  
 				  if (savedAddress === address && isValid) {
-					  console.log('Authentication valid on load');
+					  //console.log('Authentication valid on load');
 				  } else if (!isValid && savedAddress) {
 					  clearAuthData();
 				  }
@@ -1590,9 +1573,7 @@ function hideErrorMessage() {
   
 
   async function checkTwitterStatusAndHandle() {
-    // If in static mode, skip Twitter check
     if (isStaticMode()) {
-      console.log('Static mode: Skipping Twitter status check');
       return false;
     }
 	  const sessionId = getCookie('session_id');
@@ -1607,7 +1588,6 @@ function hideErrorMessage() {
 		  });
 		  if (!response.ok) throw new Error('HTTP error! status: ' + response.status);
 		  const data = await response.json();
-		  console.log(data);
 		  if (data.hasTwitter === true) {
 			  window.location.href = 'home.html';
 			  return true;
@@ -1624,12 +1604,10 @@ function hideErrorMessage() {
   }
   
 
-  // Improved wallet connection button handling
   function setupWalletButtons() {
     const connectWalletBtns = document.querySelectorAll('.connect-wallet-btn');
     
     connectWalletBtns.forEach(btn => {
-      // Remove any existing listeners to prevent duplicates
       btn.removeEventListener('click', handleWalletButtonClick);
       btn.addEventListener('click', handleWalletButtonClick);
     });
@@ -1639,62 +1617,51 @@ function hideErrorMessage() {
     event.preventDefault();
     event.stopPropagation();
     
-    console.log('Wallet button clicked');
-		  
-    // Check if Rainbow Kit is available
-    if (window.rainbowKit) {
+    if (window.rainbowKit && window.rainbowKit.walletConnectService) {
       try {
-        // Check if already connected
-        if (window.rainbowKit.isConnected()) {
-          console.log('Disconnecting wallet...');
-          await window.rainbowKit.disconnect();
-          return;
-        }
-        
-        // Check if already connecting
         if (window.rainbowKit.isConnecting()) {
-          console.log('Already connecting, ignoring click');
-          // Force reset connection state if it's stuck
           setTimeout(() => {
             if (window.rainbowKit.isConnecting()) {
-              console.log('Connection state stuck, forcing reset');
               window.rainbowKit.forceResetConnection();
             }
           }, 2000);
           return;
         }
         
-        // If not connected, connect
-        console.log('Connecting wallet...');
-        await window.rainbowKit.connect();
+        if (window.rainbowKit.isConnected()) {
+          await window.rainbowKit.disconnect();
+          return;
+        }
+        
+        const connectPromise = window.rainbowKit.connect();
+        const timeoutPromise = new Promise((_, reject) => {
+            setTimeout(() => reject(new Error('Connection timeout')), 5000);
+        });
+        
+        try {
+            await Promise.race([connectPromise, timeoutPromise]);
+        } catch (error) {
+            if (error.message === 'Connection timeout') {
+                window.rainbowKit.forceReinitialize();
+                await window.rainbowKit.connect();
+            } else {
+                throw error;
+            }
+        }
       } catch (error) {
         console.error('Rainbow Kit connection failed:', error);
-        
-        // Handle specific error cases
-        if (error.message && error.message.includes('User closed modal')) {
-          console.log('User closed modal, state should be reset automatically');
-        } else if (error.message && error.message.includes('User rejected')) {
-          console.log('User rejected connection');
-        } else {
-          console.error('Unexpected connection error:', error);
-        }
       }
     } else {
-      // Fallback for static mode
       handleStaticModeConnection(event.target);
     }
   }
 
   function handleStaticModeConnection(btn) {
-    console.log('Static mode: Simulating wallet connection');
-    
-    // Create a mock connected state
     const mockAddress = '0x' + Math.random().toString(16).substr(2, 40);
     localStorage.setItem('wallet_address', mockAddress);
     localStorage.setItem('authenticated_address', mockAddress);
     localStorage.setItem('auth_timestamp', Date.now().toString());
     
-    // Update button to show connected state
     const shortAddress = `${mockAddress.slice(0, 6)}...${mockAddress.slice(-4)}`;
     btn.innerHTML = `
       <svg width="22" height="18" viewBox="0 0 22 18" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -1706,7 +1673,6 @@ function hideErrorMessage() {
     btn.disabled = false;
     btn.title = 'Click to disconnect wallet';
     
-    // Show Twitter modal after connection
     setTimeout(() => {
       if (typeof showTwitterModal === 'function') {
         showTwitterModal();
@@ -1714,19 +1680,16 @@ function hideErrorMessage() {
     }, 500);
   }
 
-  // Setup wallet buttons when DOM is ready
   document.addEventListener('DOMContentLoaded', function() {
     setupWalletButtons();
   });
   
   </script>
   <script src="js/rainbow-kit.js"></script>
-  <script src="js/wallet-connect-test.js"></script>
   <script>
-    // Initialize Rainbow Kit with improved error handling
     document.addEventListener('DOMContentLoaded', function() {
         if (typeof RainbowKitVanilla !== 'undefined') {
-            console.log('Initializing RainbowKit...');
+            cleanupOldWalletService();
             
             window.rainbowKit = new RainbowKitVanilla({
                 projectId: '7f42df324365dc2204b43902ba44a9bd',
@@ -1739,82 +1702,45 @@ function hideErrorMessage() {
                 ]
             });
             
-            // Add comprehensive event listeners
             window.rainbowKit.on('connect', (account) => {
-                console.log('RainbowKit: Wallet connected successfully:', account);
-                
-                // Store connection info
                 localStorage.setItem('wallet_address', account.address);
-                localStorage.setItem('authenticated_address', account.address);
-                localStorage.setItem('auth_timestamp', Date.now().toString());
-                
-                // Update UI
                 window.rainbowKit.updateUI();
+                
+                setTimeout(() => {
+                    if (typeof showTwitterModal === 'function') {
+                        showTwitterModal();
+                    }
+                }, 500);
             });
             
             window.rainbowKit.on('disconnect', () => {
-                console.log('RainbowKit: Wallet disconnected');
-                
-                // Clear connection info
                 localStorage.removeItem('wallet_address');
                 localStorage.removeItem('authenticated_address');
                 localStorage.removeItem('auth_timestamp');
                 
-                // Update UI
+                document.cookie = 'session_id=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
                 window.rainbowKit.updateUI();
             });
             
             window.rainbowKit.on('error', (error) => {
                 console.error('RainbowKit: Error occurred:', error);
                 
-                // Handle specific error types
-                if (error.message && error.message.includes('User closed modal')) {
-                    console.log('RainbowKit: User closed modal - this is normal behavior');
-                } else if (error.message && error.message.includes('User rejected')) {
-                    console.log('RainbowKit: User rejected the connection');
-                } else if (error.message && error.message.includes('timeout')) {
-                    console.log('RainbowKit: Connection timed out');
-                } else {
-                    console.error('RainbowKit: Unexpected error:', error);
-                }
-                
-                // Update UI to reflect error state
                 window.rainbowKit.updateUI();
             });
             
-            window.rainbowKit.on('modalClosed', () => {
-                console.log('RainbowKit: Modal closed event received');
-                // Modal state is handled automatically by the RainbowKit class
-            });
-            
-            // Add a fallback timer to reset connection state if it gets stuck
             setInterval(() => {
                 if (window.rainbowKit && window.rainbowKit.isConnecting()) {
                     const connectionStartTime = window.rainbowKit.state?.lastConnectionAttempt || 0;
                     const now = Date.now();
                     if (now - connectionStartTime > 60000) { // 60 seconds
-                        console.log('RainbowKit: Connection state stuck for too long, forcing reset');
                         window.rainbowKit.forceResetConnection();
                     }
                 }
-            }, 10000); // Check every 10 seconds
-            
-            window.rainbowKit.on('signatureRequested', (data) => {
-                console.log('RainbowKit: Signature requested:', data);
-            });
-            
-            window.rainbowKit.on('signatureCompleted', (data) => {
-                console.log('RainbowKit: Signature completed:', data);
-                // Handle successful signature
-            });
-            
-            console.log('RainbowKit: Initialization complete');
+            }, 10000);
         } else {
             console.error('RainbowKitVanilla not found. Make sure rainbow-kit.js is loaded.');
         }
     });
   </script>
-	
 </body>
-
 </html>

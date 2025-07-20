@@ -100,12 +100,10 @@ class TokenPriceService {
         const results = [];
         
         for (const source of this.sources) {
-            console.log(`Trying ${source.name} for ${symbol}...`);
             const result = await this.fetchFromSource(source, symbol);
             results.push(result);
             
             if (result.success) {
-                console.log(`✅ Got ${symbol} price from ${result.source}: $${result.price}`);
                 return {
                     price: result.price,
                     source: result.source,
@@ -119,7 +117,6 @@ class TokenPriceService {
         }
 
         if (retryCount > 0) {
-            console.log(`🔄 All sources failed for ${symbol}, retrying... attempts left: ${retryCount}`);
             await new Promise(resolve => setTimeout(resolve, 2000));
             return this.getTokenPrice(symbol, retryCount - 1);
         }
@@ -154,7 +151,6 @@ class TokenPriceService {
 async function getPrice(symbol) {
     try {
         const result = await priceService.getTokenPrice(symbol);
-        console.log(`${symbol} price: $${result.price} (from ${result.source})`);
         return result.price;
     } catch (error) {
         console.error(`Error getting ${symbol} price:`, error.message);
@@ -165,7 +161,6 @@ async function getPrice(symbol) {
 async function getMultiplePrices(symbols) {
     try {
         const results = await priceService.getMultipleTokenPrices(symbols);
-        console.log('Multiple prices:', results);
         return results;
     } catch (error) {
         console.error('Error getting multiple prices:', error);
